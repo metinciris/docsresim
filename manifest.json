@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Drive Resim Adı Kopyala",
+  "version": "0.2.0",
+  "description": "Google Drive'da resim açıkken en üstte bir düğme gösterir; tıklayınca uzantısız adı (34001.avif → 34001) panoya kopyalar.",
+  "minimum_chrome_version": "110",
+  "permissions": [
+    "clipboardWrite"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://drive.google.com/*",
+        "https://drive.usercontent.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}
