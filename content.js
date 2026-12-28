@@ -20,62 +20,88 @@ button.ok{background:#e6f4ea;border-color:#188038;color:#137333}</style><button 
   const label = () => { if (!flash) { btn.textContent = "⧉ " + stem(current) + " kopyala"; btn.classList.remove("ok"); } };
 
   btn.addEventListener("click", async e => {
-    if (!e.isTrusted || !current) return;
+    if (!e.isTrusted) return;
+    update();
+    if (!current) return;
     e.preventDefault(); e.stopPropagation();
-    const text = stem(current);
+    const file = current, text = stem(file);
     try { await navigator.clipboard.writeText(text); }
     catch {
       const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
       document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
     }
+    if (current !== file) return;
     btn.textContent = "✓ " + text + " kopyalandı"; btn.classList.add("ok");
     clearTimeout(flash);
     flash = setTimeout(() => { flash = 0; label(); }, 1500);
   });
   for (const ev of ["mousedown", "mouseup", "pointerdown", "pointerup", "keydown"]) btn.addEventListener(ev, e => e.stopPropagation());
 
-  const visibleTop = el => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.top >= -5 && r.top < TOP && r.left < innerWidth && r.right > 0 ? r : null;
-  };
+  const preview = 'dialog,[role="dialog"],[aria-modal="true"]';
+  const skip = 'script,style,noscript,[hidden],[inert],[aria-hidden="true"],[role="row"],[role="gridcell"],[role="option"],[role="listitem"],tr';
 
   function findName() {
     let best = null;
-    const consider = (name, el) => {
-      const r = el && visibleTop(el);
-      if (r && (!best || r.top < best.top || (r.top === best.top && r.left < best.left))) best = {name: name.trim(), top: r.top, left: r.left};
+    const consider = (name, el, direct) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.top < -5 || r.top >= TOP ||
+          r.left >= innerWidth || r.right <= 0) return;
+      const x = (Math.max(0,r.left) + Math.min(innerWidth,r.right)) / 2;
+      const y = Math.max(0, r.top + r.height / 2);
+      // Önizlemenin altında kalan satırların da ekran koordinatları vardır.
+      const front = document.elementsFromPoint(x,y).find(node => node !== host);
+      if (!front || !el.contains(front)) return;
+      const score = (el.closest(preview) ? 8 : 0) +
+        (el.closest('[role="toolbar"],[role="heading"],h1,h2') ? 2 : 0) + Number(direct);
+      if (!best || score > best.score || (score === best.score && r.top < best.top))
+        best = {name: name.trim(), score, top:r.top};
     };
-    // 1) Üst banttaki görünen yazılar
-    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(), i = 0; n && i < 20000; n = walker.nextNode(), i++) {
-      const t = n.nodeValue.trim();
-      if (t.length > 4 && t.length < 210 && IMG.test(t) && !host.contains(n.parentElement)) consider(t, n.parentElement);
-    }
-    // 2) Üst banttaki etiketler (aria-label, title, data-tooltip)
-    if (!best) {
-      for (const el of document.querySelectorAll("[aria-label], [title], [data-tooltip]")) {
-        for (const a of ["aria-label", "title", "data-tooltip"]) {
-          const v = el.getAttribute(a);
-          const m = v && v.length < 300 && IMG_IN.exec(v);
-          if (m) consider(m[1], el);
+    // Liste alt ağaçlarını atla. Uzun klasörlerde başlık DOM'un sonunda olabilir.
+    const walker = document.createTreeWalker(document.body || document.documentElement,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
+        node.nodeType === 1 && (node === host || node.matches(skip))
+          ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeType === 3) {
+        const t = n.nodeValue.trim();
+        if (IMG.test(t)) consider(t, n.parentElement, true);
+      } else {
+        for (const a of ["title","data-tooltip","aria-label"]) {
+          const v = n.getAttribute(a)?.trim();
+          if (!v || v.length >= 300) continue;
+          const m = IMG_IN.exec(v);
+          if (m) consider(m[1], n, false);
         }
       }
     }
-    if (best) return best.name;
-    // 3) Sekme başlığı: "34001.avif - Google Drive" (ayrı sekmede açılan resim)
+    if (best?.score >= 8) return best.name;
     if (top === window) {
-      const m = /^(.+?\.(?:avif|jpe?g|png|webp|gif|heic|heif|bmp|tiff?|svg|jxl))\s+-\s+Google Drive$/i.exec(document.title.trim());
-      if (m) return m[1];
+      const title = document.title.trim().replace(/\s+-\s+Google Drive$/i, "");
+      if (IMG.test(title)) return title;
     }
-    return "";
+    return best?.name || "";
   }
 
   function update() {
     if (document.hidden || (top !== window && innerWidth < 400)) return;
     const name = findName();
-    if (!name) { host.style.display = "none"; current = ""; return; }
-    if (name !== current) { current = name; label(); }
-    host.style.display = "block";
+    if (name !== current) {
+      clearTimeout(flash);
+      flash = 0;
+      current = name;
+      if (name) label();
+    }
+    host.style.display = name ? "block" : "none";
   }
-  setInterval(update, 600);
+  let pending;
+  function schedule() {
+    if (!pending) pending = setTimeout(() => { pending = 0; update(); }, 80);
+  }
+  new MutationObserver(schedule).observe(document.documentElement, {
+    childList:true, subtree:true, characterData:true, attributes:true,
+    attributeFilter:["title","data-tooltip","aria-label","aria-hidden","hidden"]
+  });
+  document.addEventListener("visibilitychange", schedule);
+  setInterval(update, 700);
+  update();
 })();
