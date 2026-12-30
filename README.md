@@ -1,5 +1,9 @@
 # Drive Resim Adı Kopyala ve Google Docs numaraları
 
+**Güncel sürüm [v0.4.0 (ZIP)](https://github.com/metinciris/docsresim/archive/6caaf85b378dc5d6ad50b86b8fa409df030ba70f.zip)**
+
+30 Aralık 2026’da Google Docs’ta imlecin bulunduğu yere numaralı satır ekleme özelliğinin çalıştığı kullanıcı tarafından doğrulandı.
+
 ## Google Docs
 
 Düzenlenebilir bir belgede imleci yerleştirin. Yardım’ın sağındaki **2  3  4  5  6** düğmelerinden birini veya **Daha ▾** içinden 7–15 arasında bir sayı seçin. Örneğin **3** şu düz metni ekler.
