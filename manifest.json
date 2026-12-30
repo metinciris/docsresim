@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Drive Resim Adı Kopyala",
-  "version": "0.3.0",
-  "description": "Google Drive'da resim açıkken en üstte bir düğme gösterir; tıklayınca uzantısız adı (34001.avif → 34001) panoya kopyalar.",
+  "version": "0.4.0",
+  "description": "Drive’da resim adını kopyalar. Google Docs’ta imlecin bulunduğu yere 1’den başlayan numaralı satırlar ekler.",
   "minimum_chrome_version": "110",
   "permissions": [
     "clipboardWrite"
@@ -18,6 +18,16 @@
       ],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://docs.google.com/document/*",
+        "https://docs.google.com/a/*/document/*"
+      ],
+      "js": [
+        "docs.js"
+      ],
+      "run_at": "document_idle"
     }
   ]
 }
